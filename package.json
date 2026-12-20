@@ -1,0 +1,18 @@
+{
+  "name": "desktop-pet",
+  "version": "1.0.0",
+  "description": "Windows desktop pet app with Electron",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/behavior.test.js"
+  },
+  "keywords": [
+    "electron",
+    "desktop-pet"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

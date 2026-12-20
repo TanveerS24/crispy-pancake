@@ -1,0 +1,63 @@
+{
+  "canvas": {
+    "width": 260,
+    "height": 200
+  },
+  "faces": "right",
+  "groundY": 182,
+  "footX": 120,
+  "flipHint": "CSS transform: scaleX(-1) on the <img> to face left",
+  "anchors": {
+    "held": {
+      "x": 150,
+      "y": 66
+    }
+  },
+  "states": {
+    "idle": {
+      "file": "sprites/idle.svg",
+      "loop": true,
+      "description": "Standing, breathing, blinking, slow tail wag."
+    },
+    "walk": {
+      "file": "sprites/walk.svg",
+      "loop": true,
+      "description": "Walk cycle. Use for slow movement."
+    },
+    "run": {
+      "file": "sprites/run.svg",
+      "loop": true,
+      "description": "Fast run with tongue out and speed lines. Use when far from the cursor or after a throw."
+    },
+    "sit": {
+      "file": "sprites/sit.svg",
+      "loop": true,
+      "description": "Sitting upright, tail wagging on the ground. Use when waiting or when the cursor stops."
+    },
+    "bark": {
+      "file": "sprites/bark.svg",
+      "loop": true,
+      "description": "Two barks with sound arcs. Use for the wake-up alert. One cycle is 1.2s."
+    },
+    "sleep": {
+      "file": "sprites/sleep.svg",
+      "loop": true,
+      "description": "Curled up asleep with floating Zs. Use after long idle or as the sleepy wander activity."
+    },
+    "held": {
+      "file": "sprites/held.svg",
+      "loop": true,
+      "description": "Dangling while grabbed. Grab point is the scruff (anchor 150,66). No ground shadow."
+    },
+    "sniff": {
+      "file": "sprites/sniff.svg",
+      "loop": true,
+      "description": "Nose to the ground, sniffing. Use while searching for files or as a wander activity."
+    },
+    "skid": {
+      "file": "sprites/skid.svg",
+      "loop": true,
+      "description": "Sliding to a stop after being thrown, with dust puffs. Play until velocity reaches 0."
+    }
+  }
+}

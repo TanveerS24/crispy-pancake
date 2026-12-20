@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self';"
+  />
+  <title>Pet Search</title>
+  <link rel="stylesheet" href="./popup.css" />
+</head>
+<body>
+  <div class="popup-shell">
+    <div class="search-bar">
+      <input
+        id="search-input"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Search..."
+      />
+    </div>
+    <div id="status-line" class="status-line hidden"></div>
+    <ul id="result-list" class="result-list" role="listbox"></ul>
+    <div id="hint-bar" class="hint-bar"></div>
+  </div>
+  <script src="./popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1e1f24;
+  color: #f2f4f8;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+}
+
+.popup-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  border: 1px solid #353844;
+}
+
+.search-bar {
+  padding: 10px;
+  border-bottom: 1px solid #2d303a;
+  background: #252730;
+}
+
+#search-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #3d4150;
+  border-radius: 6px;
+  background: #18191f;
+  color: #f2f4f8;
+  font-size: 13px;
+  outline: none;
+}
+
+#search-input:focus {
+  border-color: #6ea8fe;
+}
+
+.status-line {
+  padding: 14px 12px;
+  color: #a6adbd;
+  text-align: center;
+}
+
+.status-line.error {
+  color: #f28b82;
+}
+
+.hidden {
+  display: none;
+}
+
+.result-list {
+  flex: 1;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.result-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+.result-item:hover,
+.result-item.selected {
+  background: #2f3545;
+}
+
+.result-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.result-icon-placeholder {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: #3a3f4f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: #c7cde0;
+}
+
+.result-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.result-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  color: #f2f4f8;
+}
+
+.result-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: #939bb0;
+}
+
+.hint-bar {
+  padding: 6px 10px;
+  border-top: 1px solid #2d303a;
+  background: #252730;
+  color: #8b93a8;
+  font-size: 11px;
+}

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src 'self'; media-src 'self'; style-src 'self'; script-src 'self';"
+  />
+  <title>Pet</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="dog-root">
+    <div id="speech-bubble" class="speech-bubble hidden" role="status"></div>
+    <img id="dog-sprite" alt="Cartoon dog" draggable="false" />
+  </div>
+
+  <script src="./behaviorConfig.js"></script>
+  <script src="./behaviorEngine.js"></script>
+  <script src="./sprite.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
