@@ -1,14 +1,15 @@
 const fs = require('fs');
 const path = require('path');
-const { app, screen, ipcMain } = require('electron');
+const { app, screen, ipcMain, Menu, nativeTheme, dialog } = require('electron');
 const logger = require('./logger');
-const { SettingsStore } = require('./settings');
+const { SettingsStore, getDefaultDogPosition } = require('./settings');
 const { createOverlayWindow } = require('./overlay');
+const { createControlWindow, showAndFocusControlWindow } = require('./controlWindow');
 const { createTray } = require('./tray');
 const { IdleMonitor } = require('./idleMonitor');
-const { launchFavorite, getStartApps, launchStartApp } = require('./apps');
-const { openPopup, closePopup } = require('./popup');
+const { launchFavorite, getStartApps, launchStartApp, validateExecutablePath } = require('./apps');
 const { searchFiles, cancelActiveSearch, openOrRevealFile } = require('./files');
+const { listRunningApps, closeAppPolitely, forceCloseApp } = require('./processManager');
 
 const CURSOR_POLL_INTERVAL_MS = 16; // ~60Hz
 
@@ -17,11 +18,13 @@ if (!gotSingleInstanceLock) {
   app.quit();
 } else {
   let overlayWin = null;
+  let controlWin = null;
   let tray = null;
   let settings = null;
   let idleMonitor = null;
   let cursorPollTimer = null;
   let isQuitting = false;
+  let dogActivityState = 'idle';
 
   function stopCursorPolling() {
     if (cursorPollTimer !== null) {
@@ -57,15 +60,47 @@ if (!gotSingleInstanceLock) {
     }, CURSOR_POLL_INTERVAL_MS);
   }
 
-  function ensureDogVisible() {
-    const state = settings.get();
-    if (!state.visible) {
-      settings.update({ visible: true });
-      if (overlayWin && !overlayWin.isDestroyed()) {
+  function getFullControlState() {
+    return {
+      settings: settings.get(),
+      openAtLogin: Boolean(app.getLoginItemSettings().openAtLogin),
+      appVersion: app.getVersion(),
+      dogActivityState,
+    };
+  }
+
+  function broadcastControlState() {
+    if (controlWin && !controlWin.isDestroyed()) {
+      controlWin.webContents.send('control:state-sync', getFullControlState());
+    }
+  }
+
+  function applyVisibility(nextVisible) {
+    settings.update({ visible: Boolean(nextVisible) });
+    if (overlayWin && !overlayWin.isDestroyed()) {
+      if (nextVisible) {
         overlayWin.showInactive();
-        overlayWin.webContents.send('pet:visibility-changed', true);
+      } else {
+        overlayWin.hide();
       }
-      syncCursorPolling();
+      overlayWin.webContents.send('pet:visibility-changed', Boolean(nextVisible));
+    }
+    syncCursorPolling();
+    broadcastControlState();
+  }
+
+  function applyMode(mode) {
+    settings.update({ mode });
+    if (overlayWin && !overlayWin.isDestroyed()) {
+      overlayWin.webContents.send('pet:mode-changed', mode);
+    }
+    syncCursorPolling();
+    broadcastControlState();
+  }
+
+  function ensureDogVisible() {
+    if (!settings.get().visible) {
+      applyVisibility(true);
     }
   }
 
@@ -91,7 +126,6 @@ if (!gotSingleInstanceLock) {
     isQuitting = true;
     stopCursorPolling();
     cancelActiveSearch();
-    closePopup();
     if (idleMonitor) {
       idleMonitor.stop();
       idleMonitor = null;
@@ -99,6 +133,10 @@ if (!gotSingleInstanceLock) {
     if (tray) {
       tray.destroy();
       tray = null;
+    }
+    if (controlWin && !controlWin.isDestroyed()) {
+      controlWin.destroy();
+      controlWin = null;
     }
     if (overlayWin && !overlayWin.isDestroyed()) {
       overlayWin.destroy();
@@ -113,12 +151,16 @@ if (!gotSingleInstanceLock) {
     return JSON.parse(raw);
   }
 
+  app.on('second-instance', () => {
+    showAndFocusControlWindow(controlWin);
+  });
+
   app.whenReady().then(() => {
     logger.initLogger(app.getPath('userData'));
 
     // Single-display guard before creating any window or tray
     if (screen.getAllDisplays().length > 1) {
-      logger.info('Multiple displays detected on startup; quitting without creating tray or overlay.');
+      logger.info('Multiple displays detected on startup; quitting without creating tray or windows.');
       app.quit();
       return;
     }
@@ -130,12 +172,24 @@ if (!gotSingleInstanceLock) {
       }
     });
 
+    // Force light theme across Electron and hide default application menu bar
+    nativeTheme.themeSource = 'light';
+    Menu.setApplicationMenu(null);
+
     const primaryDisplay = screen.getPrimaryDisplay();
     settings = new SettingsStore(app.getPath('userData'), primaryDisplay.bounds);
+    // Start each launch in the user's configured default behavior mode
+    settings.update({ mode: settings.get().defaultMode });
+
     const manifest = loadDogManifest();
     const initialState = settings.get();
 
     overlayWin = createOverlayWindow(primaryDisplay, initialState.visible);
+    controlWin = createControlWindow({
+      getSavedBounds: () => settings.get().controlWindow,
+      onSaveBounds: (bounds) => settings.update({ controlWindow: bounds }),
+      getIsQuitting: () => isQuitting,
+    });
 
     // --- Overlay IPC ---
     ipcMain.handle('pet:get-initial-state', () => {
@@ -163,7 +217,104 @@ if (!gotSingleInstanceLock) {
       settings.update(partial);
     });
 
-    // --- Popup IPC (App Search & File Search) ---
+    ipcMain.on('pet:dog-status', (_event, nextState) => {
+      if (typeof nextState === 'string' && nextState !== dogActivityState) {
+        dogActivityState = nextState;
+        broadcastControlState();
+      }
+    });
+
+    // --- Control Window IPC ---
+    ipcMain.handle('control:get-state', () => getFullControlState());
+
+    ipcMain.on('control:set-visible', (_event, visible) => {
+      applyVisibility(visible);
+    });
+
+    ipcMain.on('control:set-mode', (_event, mode) => {
+      applyMode(mode);
+    });
+
+    ipcMain.on('control:reset-dog-position', () => {
+      const primary = screen.getPrimaryDisplay();
+      const centered = getDefaultDogPosition(primary.bounds);
+      settings.update({ position: centered, facing: 'right' });
+      if (overlayWin && !overlayWin.isDestroyed()) {
+        overlayWin.webContents.send('pet:reset-position', centered);
+      }
+      broadcastControlState();
+    });
+
+    ipcMain.on('control:update-wake-up-bark', (_event, partial) => {
+      settings.update({ wakeUpBark: partial });
+      broadcastControlState();
+    });
+
+    ipcMain.on('control:test-bark', () => {
+      idleMonitor.triggerTestBark();
+    });
+
+    ipcMain.handle('control:launch-favorite', async (_event, favPath) => {
+      const res = await launchFavorite(favPath);
+      if (res.ok) {
+        triggerDogReaction('bark', 1.2);
+      } else {
+        ensureDogVisible();
+        showSpeechBubble(res.error || 'Could not open app.', 3500);
+      }
+      return res;
+    });
+
+    ipcMain.handle('control:pick-favorite', async () => {
+      const result = await dialog.showOpenDialog(controlWin, {
+        title: 'Choose an application',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Applications', extensions: ['exe', 'lnk', 'bat', 'cmd'] },
+          { name: 'All Files', extensions: ['*'] },
+        ],
+      });
+
+      if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
+        return { ok: false, canceled: true };
+      }
+
+      const chosenPath = validateExecutablePath(result.filePaths[0]);
+      if (!chosenPath) {
+        return { ok: false, error: 'Invalid application path.' };
+      }
+
+      const label = path.basename(chosenPath, path.extname(chosenPath));
+      const existing = settings.get().favorites || [];
+      if (!existing.some((f) => f.path.toLowerCase() === chosenPath.toLowerCase())) {
+        settings.update({ favorites: [...existing, { label, path: chosenPath }] });
+        broadcastControlState();
+      }
+      return { ok: true };
+    });
+
+    ipcMain.on('control:remove-favorite', (_event, favPath) => {
+      if (typeof favPath !== 'string') return;
+      const filtered = (settings.get().favorites || []).filter((f) => f.path !== favPath);
+      settings.update({ favorites: filtered });
+      broadcastControlState();
+    });
+
+    ipcMain.on('control:set-open-at-login', (_event, enabled) => {
+      app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
+      broadcastControlState();
+    });
+
+    ipcMain.on('control:set-default-mode', (_event, mode) => {
+      settings.update({ defaultMode: mode });
+      broadcastControlState();
+    });
+
+    ipcMain.on('control:quit', () => {
+      quitApp();
+    });
+
+    // --- Apps & Files IPC (shared) ---
     ipcMain.handle('pet:get-start-apps', async () => {
       try {
         const apps = await getStartApps();
@@ -209,9 +360,14 @@ if (!gotSingleInstanceLock) {
       return res;
     });
 
-    ipcMain.on('pet:close-popup', () => {
-      closePopup();
-    });
+    // --- Close Apps IPC ---
+    ipcMain.handle('control:list-running-apps', () => listRunningApps());
+    ipcMain.handle('control:close-app', (_event, payload) =>
+      closeAppPolitely(payload?.pid, payload?.name)
+    );
+    ipcMain.handle('control:force-close-app', (_event, payload) =>
+      forceCloseApp(payload?.pid, payload?.name)
+    );
 
     // --- Idle Wake-Up Bark Monitor ---
     idleMonitor = new IdleMonitor({
@@ -232,52 +388,8 @@ if (!gotSingleInstanceLock) {
 
     tray = createTray({
       getState: () => settings.get(),
-      onToggleVisible: () => {
-        const nextVisible = !settings.get().visible;
-        settings.update({ visible: nextVisible });
-        if (overlayWin && !overlayWin.isDestroyed()) {
-          if (nextVisible) {
-            overlayWin.showInactive();
-          } else {
-            overlayWin.hide();
-          }
-          overlayWin.webContents.send('pet:visibility-changed', nextVisible);
-        }
-        syncCursorPolling();
-      },
-      onSetMode: (mode) => {
-        settings.update({ mode });
-        if (overlayWin && !overlayWin.isDestroyed()) {
-          overlayWin.webContents.send('pet:mode-changed', mode);
-        }
-        syncCursorPolling();
-      },
-      onLaunchFavorite: async (favPath) => {
-        const res = await launchFavorite(favPath);
-        if (res.ok) {
-          triggerDogReaction('bark', 1.2);
-        } else {
-          ensureDogVisible();
-          showSpeechBubble(res.error || 'Could not open app.', 3500);
-        }
-      },
-      onOpenAppSearch: () => {
-        ensureDogVisible();
-        openPopup('apps', settings.get().position);
-      },
-      onOpenFileSearch: () => {
-        ensureDogVisible();
-        openPopup('files', settings.get().position, () => {
-          cancelActiveSearch();
-          setDogSearching(false);
-        });
-      },
-      onUpdateWakeUpBark: (partial) => {
-        settings.update({ wakeUpBark: partial });
-      },
-      onTestBark: () => {
-        idleMonitor.triggerTestBark();
-      },
+      onOpenWindow: () => showAndFocusControlWindow(controlWin),
+      onToggleVisible: () => applyVisibility(!settings.get().visible),
       onQuit: () => quitApp(),
     });
 
@@ -298,7 +410,6 @@ if (!gotSingleInstanceLock) {
   });
 
   app.on('window-all-closed', (event) => {
-    // Keep tray app alive unless explicitly quitting
     if (!isQuitting) {
       event.preventDefault();
     }

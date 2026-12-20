@@ -2,26 +2,30 @@ const assert = require('node:assert/strict');
 const { BehaviorEngine } = require('../src/renderer/behaviorEngine');
 const { migrateSettings, SETTINGS_VERSION } = require('../src/main/settings');
 const { validateExecutablePath, validateAppUserModelId } = require('../src/main/apps');
+const { isProcessBlocked } = require('../src/main/processBlocklist');
 
 const DISPLAY = { width: 1920, height: 1080 };
 
 function testSettingsMigration() {
-  // v1 -> v2 migration
+  // v1/v2 -> v3 migration
   const migrated = migrateSettings(
-    { version: 1, mode: 'follow', position: { x: 100, y: 200 }, facing: 'left', visible: false },
+    { version: 2, mode: 'follow', position: { x: 100, y: 200 }, facing: 'left', visible: false },
     DISPLAY
   );
   assert.equal(migrated.version, SETTINGS_VERSION);
   assert.equal(migrated.mode, 'follow');
+  assert.equal(migrated.defaultMode, 'follow');
   assert.equal(migrated.facing, 'left');
   assert.equal(migrated.visible, false);
   assert.deepEqual(migrated.position, { x: 100, y: 200 });
   assert.deepEqual(migrated.wakeUpBark, { enabled: true, idleSeconds: 10, volume: 'medium' });
   assert.equal(migrated.favorites.length, 3);
+  assert.deepEqual(migrated.controlWindow, { width: 900, height: 620, x: null, y: null });
 
   const fallback = migrateSettings(null, DISPLAY);
   assert.equal(fallback.version, SETTINGS_VERSION);
   assert.equal(fallback.mode, 'wander');
+  assert.equal(fallback.defaultMode, 'wander');
 }
 
 function testGrabAndThrowPriority() {
@@ -171,6 +175,11 @@ function testSearchingSniffAndValidation() {
   assert.equal(validateExecutablePath('http://evil.com'), null);
   assert.equal(validateAppUserModelId('Microsoft.WindowsCalculator_8wekyb3d8bbwe!App'), 'Microsoft.WindowsCalculator_8wekyb3d8bbwe!App');
   assert.equal(validateAppUserModelId('calc & whoami'), null);
+
+  assert.equal(isProcessBlocked('explorer', 1234, 9999), true);
+  assert.equal(isProcessBlocked('svchost', 1234, 9999), true);
+  assert.equal(isProcessBlocked('notepad', 9999, 9999), true);
+  assert.equal(isProcessBlocked('notepad', 1234, 9999), false);
 }
 
 function runAll() {

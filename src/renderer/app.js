@@ -252,11 +252,29 @@
     engine.setSearching(Boolean(active));
   });
 
-  // --- Persistence ---
+  window.petApi.onResetPosition((pos) => {
+    if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
+      engine.x = pos.x;
+      engine.y = pos.y;
+      engine.facing = 'right';
+      engine.clampPosition();
+      sprite.render(engine.getSnapshot());
+    }
+  });
+
+  // --- Persistence & live status sync ---
   let lastSavedX = Math.round(engine.x);
   let lastSavedY = Math.round(engine.y);
   let lastSavedFacing = engine.facing;
+  let lastReportedState = null;
   let lastSaveTime = performance.now();
+
+  function reportStatusIfNeeded(snap) {
+    if (snap.state !== lastReportedState) {
+      lastReportedState = snap.state;
+      window.petApi.reportDogStatus(snap.state);
+    }
+  }
 
   function persistPositionIfNeeded(snap, force = false) {
     const rx = Math.round(snap.x);
@@ -296,6 +314,7 @@
 
     if (snapshot) {
       sprite.render(snapshot);
+      reportStatusIfNeeded(snapshot);
       persistPositionIfNeeded(snapshot, false);
       if (!engine.isHeld && lastCursorX >= 0 && lastCursorY >= 0) {
         updateMousePassThrough(lastCursorX, lastCursorY);

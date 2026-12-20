@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SETTINGS_VERSION = 2;
+const SETTINGS_VERSION = 3;
 const VALID_MODES = new Set(['stay', 'wander', 'follow']);
 const VALID_FACING = new Set(['left', 'right']);
 const VALID_IDLE_SECONDS = new Set([10, 20, 30, 60]);
@@ -13,26 +13,46 @@ const DEFAULT_FAVORITES = [
   { label: 'File Explorer', path: 'C:\\Windows\\explorer.exe' },
 ];
 
+const DEFAULT_WINDOW_WIDTH = 900;
+const DEFAULT_WINDOW_HEIGHT = 620;
+const MIN_WINDOW_WIDTH = 720;
+const MIN_WINDOW_HEIGHT = 520;
+
 /**
- * Build default settings centered on the primary display.
+ * Compute default centered dog position on the primary display.
+ * @param {{ width: number, height: number }} displaySize
+ */
+function getDefaultDogPosition(displaySize = { width: 1920, height: 1080 }) {
+  return {
+    x: Math.max(0, Math.round((displaySize.width - 260) / 2)),
+    y: Math.max(0, Math.round((displaySize.height - 200) / 2)),
+  };
+}
+
+/**
+ * Build default settings for v3.
  * @param {{ width: number, height: number }} displaySize
  */
 function createDefaultSettings(displaySize = { width: 1920, height: 1080 }) {
   return {
     version: SETTINGS_VERSION,
     mode: 'wander',
+    defaultMode: 'wander',
     facing: 'right',
     visible: true,
-    position: {
-      x: Math.max(0, Math.round((displaySize.width - 260) / 2)),
-      y: Math.max(0, Math.round((displaySize.height - 200) / 2)),
-    },
+    position: getDefaultDogPosition(displaySize),
     wakeUpBark: {
       enabled: true,
       idleSeconds: 10,
       volume: 'medium',
     },
     favorites: DEFAULT_FAVORITES.map((fav) => ({ ...fav })),
+    controlWindow: {
+      width: DEFAULT_WINDOW_WIDTH,
+      height: DEFAULT_WINDOW_HEIGHT,
+      x: null,
+      y: null,
+    },
   };
 }
 
@@ -40,7 +60,7 @@ function sanitizeFavorites(rawFavorites) {
   if (!Array.isArray(rawFavorites)) {
     return DEFAULT_FAVORITES.map((fav) => ({ ...fav }));
   }
-  const cleaned = rawFavorites
+  return rawFavorites
     .filter(
       (item) =>
         item &&
@@ -54,11 +74,30 @@ function sanitizeFavorites(rawFavorites) {
       label: item.label.trim().slice(0, 64),
       path: item.path.trim(),
     }));
-  return cleaned.length > 0 ? cleaned : DEFAULT_FAVORITES.map((fav) => ({ ...fav }));
+}
+
+function sanitizeControlWindow(rawWin, defaults) {
+  if (!rawWin || typeof rawWin !== 'object') {
+    return { ...defaults };
+  }
+  const width =
+    typeof rawWin.width === 'number' && Number.isFinite(rawWin.width)
+      ? Math.max(MIN_WINDOW_WIDTH, Math.round(rawWin.width))
+      : defaults.width;
+  const height =
+    typeof rawWin.height === 'number' && Number.isFinite(rawWin.height)
+      ? Math.max(MIN_WINDOW_HEIGHT, Math.round(rawWin.height))
+      : defaults.height;
+  const x =
+    typeof rawWin.x === 'number' && Number.isFinite(rawWin.x) ? Math.round(rawWin.x) : null;
+  const y =
+    typeof rawWin.y === 'number' && Number.isFinite(rawWin.y) ? Math.round(rawWin.y) : null;
+
+  return { width, height, x, y };
 }
 
 /**
- * Migrate settings from any older or partial schema (v1 -> v2) to the current version.
+ * Migrate settings from any older or partial schema (v1/v2 -> v3).
  * @param {unknown} raw
  * @param {{ width: number, height: number }} displaySize
  */
@@ -69,10 +108,13 @@ function migrateSettings(raw, displaySize) {
   }
 
   const rawBark = raw.wakeUpBark && typeof raw.wakeUpBark === 'object' ? raw.wakeUpBark : {};
+  const mode = VALID_MODES.has(raw.mode) ? raw.mode : defaults.mode;
+  const defaultMode = VALID_MODES.has(raw.defaultMode) ? raw.defaultMode : mode;
 
   return {
     version: SETTINGS_VERSION,
-    mode: VALID_MODES.has(raw.mode) ? raw.mode : defaults.mode,
+    mode,
+    defaultMode,
     facing: VALID_FACING.has(raw.facing) ? raw.facing : defaults.facing,
     visible: typeof raw.visible === 'boolean' ? raw.visible : defaults.visible,
     position: {
@@ -95,7 +137,10 @@ function migrateSettings(raw, displaySize) {
         ? rawBark.volume
         : defaults.wakeUpBark.volume,
     },
-    favorites: sanitizeFavorites(raw.favorites),
+    favorites: Array.isArray(raw.favorites)
+      ? sanitizeFavorites(raw.favorites)
+      : defaults.favorites,
+    controlWindow: sanitizeControlWindow(raw.controlWindow, defaults.controlWindow),
   };
 }
 
@@ -135,6 +180,9 @@ class SettingsStore {
     if (VALID_MODES.has(partial.mode)) {
       this.data.mode = partial.mode;
     }
+    if (VALID_MODES.has(partial.defaultMode)) {
+      this.data.defaultMode = partial.defaultMode;
+    }
     if (VALID_FACING.has(partial.facing)) {
       this.data.facing = partial.facing;
     }
@@ -167,6 +215,12 @@ class SettingsStore {
     if (Array.isArray(partial.favorites)) {
       this.data.favorites = sanitizeFavorites(partial.favorites);
     }
+    if (partial.controlWindow && typeof partial.controlWindow === 'object') {
+      this.data.controlWindow = sanitizeControlWindow(
+        { ...this.data.controlWindow, ...partial.controlWindow },
+        this.data.controlWindow
+      );
+    }
     this.saveImmediate(this.data);
   }
 
@@ -183,6 +237,11 @@ class SettingsStore {
 module.exports = {
   SETTINGS_VERSION,
   DEFAULT_FAVORITES,
+  DEFAULT_WINDOW_WIDTH,
+  DEFAULT_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  MIN_WINDOW_HEIGHT,
+  getDefaultDogPosition,
   migrateSettings,
   SettingsStore,
 };

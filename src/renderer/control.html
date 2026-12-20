@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self';"
+  />
+  <title>Pet</title>
+  <link rel="stylesheet" href="./tokens.css" />
+  <link rel="stylesheet" href="./control.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navigation">
+      <div class="sidebar-brand">
+        <img class="brand-avatar" src="../../assets/dog/sprites/idle.svg" alt="" />
+        <div>
+          <div class="brand-title">Pet</div>
+          <div class="brand-sub" id="sidebar-status">Ready</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" role="tablist" aria-orientation="vertical">
+        <button class="nav-item active" type="button" role="tab" aria-selected="true" data-page="home">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <span>Home</span>
+        </button>
+        <button class="nav-item" type="button" role="tab" aria-selected="false" data-page="apps">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="3" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <span>Apps</span>
+        </button>
+        <button class="nav-item" type="button" role="tab" aria-selected="false" data-page="files">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16.5 16.5L21 21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>Files</span>
+        </button>
+        <button class="nav-item" type="button" role="tab" aria-selected="false" data-page="close-apps">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>Close apps</span>
+        </button>
+        <button class="nav-item" type="button" role="tab" aria-selected="false" data-page="wake-bark">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a6 6 0 0 0-6 6v4.5L4 17v1h16v-1l-2-2.5V10a6 6 0 0 0-6-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 18a2.5 2.5 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <span>Wake-up bark</span>
+        </button>
+        <button class="nav-item" type="button" role="tab" aria-selected="false" data-page="settings">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="quit-btn" class="btn btn-danger-outline btn-full" type="button">Quit</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- HOME PAGE -->
+      <section id="page-home" class="page active" aria-labelledby="home-heading">
+        <h1 id="home-heading" class="page-title">Home</h1>
+
+        <div class="card hero-card">
+          <img class="hero-dog" src="../../assets/dog/sprites/idle.svg" alt="Your desktop dog" />
+          <div class="hero-info">
+            <div class="status-pill" id="home-dog-state">Wandering</div>
+            <p class="hero-desc" id="home-dog-sub">Your dog is visible on your desktop.</p>
+          </div>
+          <label class="switch-row" for="home-visible-toggle">
+            <span class="switch-label">Show dog</span>
+            <span class="switch-control">
+              <input id="home-visible-toggle" type="checkbox" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Behavior</h2>
+          <div class="segmented" role="radiogroup" aria-label="Dog behavior mode">
+            <label class="seg-option">
+              <input type="radio" name="home-mode" value="stay" />
+              <span>Stay</span>
+            </label>
+            <label class="seg-option">
+              <input type="radio" name="home-mode" value="wander" />
+              <span>Wander</span>
+            </label>
+            <label class="seg-option">
+              <input type="radio" name="home-mode" value="follow" />
+              <span>Follow my cursor</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="quick-grid">
+          <button class="card quick-tile" type="button" data-jump="apps">
+            <span class="quick-title">Open Apps</span>
+            <span class="quick-sub">Launch favorites or search installed apps</span>
+          </button>
+          <button class="card quick-tile" type="button" data-jump="files">
+            <span class="quick-title">Find Files</span>
+            <span class="quick-sub">Search your Windows Search index</span>
+          </button>
+          <button class="card quick-tile" type="button" data-jump="close-apps">
+            <span class="quick-title">Close Apps</span>
+            <span class="quick-sub">Safely close running desktop windows</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- APPS PAGE -->
+      <section id="page-apps" class="page" aria-labelledby="apps-heading">
+        <div class="page-header">
+          <h1 id="apps-heading" class="page-title">Apps</h1>
+          <button id="add-favorite-btn" class="btn btn-secondary" type="button">Add favorite...</button>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Favorites</h2>
+          <div id="favorites-grid" class="favorites-grid"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Search all apps</h2>
+          <div class="search-row">
+            <label class="sr-only" for="app-search-input">Filter installed apps</label>
+            <input
+              id="app-search-input"
+              class="text-input"
+              type="text"
+              placeholder="Filter installed apps..."
+              autocomplete="off"
+            />
+          </div>
+          <div id="app-search-status" class="state-message hidden"></div>
+          <ul id="app-search-list" class="item-list" aria-label="Installed apps"></ul>
+        </div>
+      </section>
+
+      <!-- FILES PAGE -->
+      <section id="page-files" class="page" aria-labelledby="files-heading">
+        <h1 id="files-heading" class="page-title">Files</h1>
+        <div class="card">
+          <div class="search-row">
+            <label class="sr-only" for="file-search-input">Search files by name</label>
+            <input
+              id="file-search-input"
+              class="text-input"
+              type="text"
+              placeholder="Search files by name..."
+              autocomplete="off"
+            />
+          </div>
+          <p class="helper-text">Click a result to open it, or Ctrl+click / use Show in folder to reveal it in Explorer.</p>
+          <div id="file-search-status" class="state-message">Type a file name to search.</div>
+          <ul id="file-search-list" class="item-list" aria-label="File search results"></ul>
+        </div>
+      </section>
+
+      <!-- CLOSE APPS PAGE -->
+      <section id="page-close-apps" class="page" aria-labelledby="close-apps-heading">
+        <div class="page-header">
+          <h1 id="close-apps-heading" class="page-title">Close apps</h1>
+          <button id="refresh-procs-btn" class="btn btn-secondary" type="button">Refresh</button>
+        </div>
+        <div class="card">
+          <div id="proc-status" class="state-message hidden"></div>
+          <ul id="proc-list" class="item-list" aria-label="Running applications"></ul>
+        </div>
+      </section>
+
+      <!-- WAKE-UP BARK PAGE -->
+      <section id="page-wake-bark" class="page" aria-labelledby="bark-heading">
+        <h1 id="bark-heading" class="page-title">Wake-up bark</h1>
+        <div class="card stack-lg">
+          <label class="setting-row" for="bark-enabled-toggle">
+            <div>
+              <div class="setting-name">Enable wake-up bark</div>
+              <div class="setting-desc">Bark when you are idle, then sleep until you return.</div>
+            </div>
+            <span class="switch-control">
+              <input id="bark-enabled-toggle" type="checkbox" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <div class="setting-block">
+            <div class="setting-name">Idle time before first bark</div>
+            <div class="segmented" role="radiogroup" aria-label="Idle time">
+              <label class="seg-option"><input type="radio" name="bark-idle" value="10" /><span>10s</span></label>
+              <label class="seg-option"><input type="radio" name="bark-idle" value="20" /><span>20s</span></label>
+              <label class="seg-option"><input type="radio" name="bark-idle" value="30" /><span>30s</span></label>
+              <label class="seg-option"><input type="radio" name="bark-idle" value="60" /><span>60s</span></label>
+            </div>
+          </div>
+
+          <div class="setting-block">
+            <div class="setting-name">Bark volume</div>
+            <div class="segmented" role="radiogroup" aria-label="Bark volume">
+              <label class="seg-option"><input type="radio" name="bark-volume" value="off" /><span>Off</span></label>
+              <label class="seg-option"><input type="radio" name="bark-volume" value="low" /><span>Low</span></label>
+              <label class="seg-option"><input type="radio" name="bark-volume" value="medium" /><span>Medium</span></label>
+              <label class="seg-option"><input type="radio" name="bark-volume" value="high" /><span>High</span></label>
+            </div>
+          </div>
+
+          <div class="setting-actions">
+            <button id="test-bark-btn" class="btn btn-primary" type="button">Test bark</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS PAGE -->
+      <section id="page-settings" class="page" aria-labelledby="settings-heading">
+        <h1 id="settings-heading" class="page-title">Settings</h1>
+        <div class="card stack-lg">
+          <label class="setting-row" for="startup-toggle">
+            <div>
+              <div class="setting-name">Start with Windows</div>
+              <div class="setting-desc">Launch Pet automatically when you sign in.</div>
+            </div>
+            <span class="switch-control">
+              <input id="startup-toggle" type="checkbox" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <div class="setting-block">
+            <div class="setting-name">Default behavior mode</div>
+            <div class="setting-desc">Behavior mode used when Pet starts up.</div>
+            <div class="segmented" role="radiogroup" aria-label="Default behavior mode">
+              <label class="seg-option"><input type="radio" name="default-mode" value="stay" /><span>Stay</span></label>
+              <label class="seg-option"><input type="radio" name="default-mode" value="wander" /><span>Wander</span></label>
+              <label class="seg-option"><input type="radio" name="default-mode" value="follow" /><span>Follow my cursor</span></label>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Dog position</div>
+              <div class="setting-desc">Move the dog back to the center of your primary screen.</div>
+            </div>
+            <button id="reset-pos-btn" class="btn btn-secondary" type="button">Reset dog position</button>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">App version</div>
+              <div class="setting-desc" id="app-version-text">1.0.0</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- IN-WINDOW CONFIRMATION MODAL -->
+  <div id="confirm-backdrop" class="modal-backdrop hidden" role="presentation">
+    <div
+      id="confirm-dialog"
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+      aria-describedby="modal-body"
+    >
+      <h2 id="modal-title" class="modal-title">Close application?</h2>
+      <p id="modal-body" class="modal-body"></p>
+      <div class="modal-actions">
+        <button id="modal-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="modal-confirm-btn" class="btn btn-danger" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./control.js"></script>
+</body>
+</html>
