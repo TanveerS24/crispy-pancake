@@ -34,11 +34,36 @@
   const barkVolumeRadios = Array.from(document.querySelectorAll('input[name="bark-volume"]'));
   const testBarkBtn = document.getElementById('test-bark-btn');
 
-  // Settings elements
+  // Settings & Updates elements
+  const settingsBadge = document.getElementById('settings-badge');
   const startupToggle = document.getElementById('startup-toggle');
   const defaultModeRadios = Array.from(document.querySelectorAll('input[name="default-mode"]'));
   const resetPosBtn = document.getElementById('reset-pos-btn');
   const appVersionText = document.getElementById('app-version-text');
+
+  const updateMetaText = document.getElementById('update-meta-text');
+  const checkUpdatesBtn = document.getElementById('check-updates-btn');
+  const autoCheckToggle = document.getElementById('auto-check-toggle');
+  const updateStatusText = document.getElementById('update-status-text');
+  const updateProgressBox = document.getElementById('update-progress-box');
+  const updateProgressBarWrap = document.getElementById('update-progress-bar-wrap');
+  const updateProgressFill = document.getElementById('update-progress-fill');
+  const updateProgressText = document.getElementById('update-progress-text');
+  const updateCancelBtn = document.getElementById('update-cancel-btn');
+  const updateAvailableBox = document.getElementById('update-available-box');
+  const updateAvailableTitle = document.getElementById('update-available-title');
+  const updateReleaseNotes = document.getElementById('update-release-notes');
+  const updateDownloadBtn = document.getElementById('update-download-btn');
+  const updateLaterBtn = document.getElementById('update-later-btn');
+  const updateSkipBtn = document.getElementById('update-skip-btn');
+  const updateDownloadedBox = document.getElementById('update-downloaded-box');
+  const updateInstallNowBtn = document.getElementById('update-install-now-btn');
+  const updateInstallLaterBtn = document.getElementById('update-install-later-btn');
+  const updateErrorActions = document.getElementById('update-error-actions');
+  const updateRetryBtn = document.getElementById('update-retry-btn');
+  const viewSourceBtn = document.getElementById('view-source-btn');
+  const viewReleasesBtn = document.getElementById('view-releases-btn');
+  const reportIssueBtn = document.getElementById('report-issue-btn');
 
   // Modal elements
   const modalBackdrop = document.getElementById('confirm-backdrop');
@@ -593,11 +618,106 @@
     window.controlApi.resetDogPosition();
   });
 
+  // --- Updates & About ---
+  function formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+    return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+  }
+
+  function renderUpdaterState(u) {
+    settingsBadge.classList.toggle('hidden', !u.hasBadge);
+    autoCheckToggle.checked = Boolean(u.autoCheckUpdates);
+
+    const lastCheckedLabel = u.lastCheckedAt
+      ? `Last checked: ${new Date(u.lastCheckedAt).toLocaleString()}`
+      : 'Never checked';
+    updateMetaText.textContent = `Current version: ${u.currentVersion}  |  ${lastCheckedLabel}`;
+
+    updateProgressBox.classList.add('hidden');
+    updateAvailableBox.classList.add('hidden');
+    updateDownloadedBox.classList.add('hidden');
+    updateErrorActions.classList.add('hidden');
+    updateStatusText.classList.remove('error', 'success');
+
+    if (!u.isPackaged) {
+      checkUpdatesBtn.disabled = true;
+      autoCheckToggle.disabled = true;
+      updateStatusText.textContent = 'Updates are available in the installed version only.';
+      return;
+    }
+
+    autoCheckToggle.disabled = false;
+    checkUpdatesBtn.disabled = u.status === 'checking' || u.status === 'downloading';
+
+    if (u.status === 'checking') {
+      updateStatusText.textContent = 'Checking for updates...';
+    } else if (u.status === 'up-to-date') {
+      updateStatusText.textContent = 'Pet is up to date.';
+      updateStatusText.classList.add('success');
+    } else if (u.status === 'available' && u.updateInfo) {
+      updateStatusText.textContent = `Version ${u.updateInfo.version} is available.`;
+      updateAvailableTitle.textContent = `Update ${u.updateInfo.version} available`;
+      updateReleaseNotes.textContent = u.updateInfo.releaseNotes || 'No release notes provided.';
+      updateAvailableBox.classList.remove('hidden');
+    } else if (u.status === 'downloading' && u.progress) {
+      const pct = Math.round(u.progress.percent);
+      updateStatusText.textContent = 'Downloading update...';
+      updateProgressFill.style.width = `${pct}%`;
+      updateProgressBarWrap.setAttribute('aria-valuenow', String(pct));
+      updateProgressText.textContent = `${pct}%  (${formatBytes(u.progress.transferred)} / ${formatBytes(u.progress.total)} at ${formatBytes(u.progress.bytesPerSecond)}/s)`;
+      updateProgressBox.classList.remove('hidden');
+    } else if (u.status === 'downloaded') {
+      updateStatusText.textContent = 'Update downloaded.';
+      updateStatusText.classList.add('success');
+      updateDownloadedBox.classList.remove('hidden');
+    } else if (u.status === 'error') {
+      updateStatusText.textContent = u.errorMessage || 'Update error.';
+      updateStatusText.classList.add('error');
+      updateErrorActions.classList.remove('hidden');
+    } else if (u.pendingInstallOnQuit) {
+      updateStatusText.textContent = 'Update will be installed when you quit Pet.';
+    } else {
+      updateStatusText.textContent = '';
+    }
+  }
+
+  checkUpdatesBtn.addEventListener('click', () => window.controlApi.checkForUpdates());
+  autoCheckToggle.addEventListener('change', () => {
+    window.controlApi.setAutoCheckUpdates(autoCheckToggle.checked);
+  });
+  updateDownloadBtn.addEventListener('click', () => window.controlApi.downloadUpdate());
+  updateLaterBtn.addEventListener('click', () => window.controlApi.laterUpdatePrompt());
+  updateSkipBtn.addEventListener('click', () => window.controlApi.skipUpdateVersion());
+  updateCancelBtn.addEventListener('click', () => window.controlApi.cancelUpdateDownload());
+  updateInstallNowBtn.addEventListener('click', () => window.controlApi.installUpdateNow());
+  updateInstallLaterBtn.addEventListener('click', () => window.controlApi.installUpdateLater());
+  updateRetryBtn.addEventListener('click', () => window.controlApi.checkForUpdates());
+
+  viewSourceBtn.addEventListener('click', () => window.controlApi.openProjectLink('source'));
+  viewReleasesBtn.addEventListener('click', () => window.controlApi.openProjectLink('releases'));
+  reportIssueBtn.addEventListener('click', () => window.controlApi.openProjectLink('issues'));
+
   // --- Initial load & live sync ---
   window.controlApi.onStateSync((nextState) => {
     renderSyncedState(nextState);
   });
 
-  const initial = await window.controlApi.getControlState();
+  window.controlApi.onUpdaterState((updaterState) => {
+    renderUpdaterState(updaterState);
+  });
+
+  window.controlApi.onNavigatePage((pageId) => {
+    if (pageId) {
+      switchPage(pageId);
+    }
+  });
+
+  const [initial, initialUpdater] = await Promise.all([
+    window.controlApi.getControlState(),
+    window.controlApi.getUpdaterState(),
+  ]);
   renderSyncedState(initial);
+  renderUpdaterState(initialUpdater);
 })();

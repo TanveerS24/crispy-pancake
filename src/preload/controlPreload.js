@@ -34,5 +34,19 @@ contextBridge.exposeInMainWorld('controlApi', {
 
   setOpenAtLogin: (enabled) => ipcRenderer.send('control:set-open-at-login', Boolean(enabled)),
   setDefaultMode: (mode) => ipcRenderer.send('control:set-default-mode', mode),
+  openProjectLink: (kind) => ipcRenderer.send('control:open-project-link', kind),
+  onNavigatePage: (callback) => subscribe('control:navigate-page', callback),
+
+  getUpdaterState: () => ipcRenderer.invoke('updater:get-state'),
+  onUpdaterState: (callback) => subscribe('updater:state', callback),
+  checkForUpdates: () => ipcRenderer.send('updater:check'),
+  setAutoCheckUpdates: (enabled) => ipcRenderer.send('updater:set-auto-check', Boolean(enabled)),
+  downloadUpdate: () => ipcRenderer.send('updater:download'),
+  cancelUpdateDownload: () => ipcRenderer.send('updater:cancel'),
+  skipUpdateVersion: () => ipcRenderer.send('updater:skip'),
+  laterUpdatePrompt: () => ipcRenderer.send('updater:later'),
+  installUpdateNow: () => ipcRenderer.send('updater:install-now'),
+  installUpdateLater: () => ipcRenderer.send('updater:install-later'),
+
   quitApp: () => ipcRenderer.send('control:quit'),
 });

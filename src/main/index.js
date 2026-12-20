@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { app, screen, ipcMain, Menu, nativeTheme, dialog } = require('electron');
+const { app, screen, ipcMain, Menu, nativeTheme, dialog, shell } = require('electron');
 const logger = require('./logger');
 const { SettingsStore, getDefaultDogPosition } = require('./settings');
 const { createOverlayWindow } = require('./overlay');
@@ -10,6 +10,8 @@ const { IdleMonitor } = require('./idleMonitor');
 const { launchFavorite, getStartApps, launchStartApp, validateExecutablePath } = require('./apps');
 const { searchFiles, cancelActiveSearch, openOrRevealFile } = require('./files');
 const { listRunningApps, closeAppPolitely, forceCloseApp } = require('./processManager');
+const { getRepoInfoFromPackage, buildProjectUrl, validateProjectUrl } = require('./projectLinks');
+const { createUpdater } = require('./updater');
 
 const CURSOR_POLL_INTERVAL_MS = 16; // ~60Hz
 
@@ -22,9 +24,11 @@ if (!gotSingleInstanceLock) {
   let tray = null;
   let settings = null;
   let idleMonitor = null;
+  let updater = null;
   let cursorPollTimer = null;
   let isQuitting = false;
   let dogActivityState = 'idle';
+  const isSmokeTest = process.env.PET_SMOKE_TEST === '1';
 
   function stopCursorPolling() {
     if (cursorPollTimer !== null) {
@@ -130,6 +134,10 @@ if (!gotSingleInstanceLock) {
       idleMonitor.stop();
       idleMonitor = null;
     }
+    if (updater) {
+      updater.stop();
+      updater = null;
+    }
     if (tray) {
       tray.destroy();
       tray = null;
@@ -151,6 +159,28 @@ if (!gotSingleInstanceLock) {
     return JSON.parse(raw);
   }
 
+  function openAllowlistedProjectLink(kind) {
+    try {
+      const repoInfo = getRepoInfoFromPackage();
+      const built = buildProjectUrl(kind, repoInfo);
+      const valid = validateProjectUrl(built, repoInfo);
+      if (valid) {
+        shell.openExternal(valid);
+      } else {
+        logger.warn(`Blocked invalid project link kind: ${String(kind)}`);
+      }
+    } catch (err) {
+      logger.error(`Failed to open project link: ${err.message}`);
+    }
+  }
+
+  function openUpdatesSettingsPage() {
+    showAndFocusControlWindow(controlWin);
+    if (controlWin && !controlWin.isDestroyed()) {
+      controlWin.webContents.send('control:navigate-page', 'settings');
+    }
+  }
+
   app.on('second-instance', () => {
     showAndFocusControlWindow(controlWin);
   });
@@ -159,18 +189,20 @@ if (!gotSingleInstanceLock) {
     logger.initLogger(app.getPath('userData'));
 
     // Single-display guard before creating any window or tray
-    if (screen.getAllDisplays().length > 1) {
+    if (!isSmokeTest && screen.getAllDisplays().length > 1) {
       logger.info('Multiple displays detected on startup; quitting without creating tray or windows.');
       app.quit();
       return;
     }
 
-    screen.on('display-added', () => {
-      if (screen.getAllDisplays().length > 1) {
-        logger.info('Second display added while running; quitting.');
-        quitApp();
-      }
-    });
+    if (!isSmokeTest) {
+      screen.on('display-added', () => {
+        if (screen.getAllDisplays().length > 1) {
+          logger.info('Second display added while running; quitting.');
+          quitApp();
+        }
+      });
+    }
 
     // Force light theme across Electron and hide default application menu bar
     nativeTheme.themeSource = 'light';
@@ -178,6 +210,35 @@ if (!gotSingleInstanceLock) {
 
     const primaryDisplay = screen.getPrimaryDisplay();
     settings = new SettingsStore(app.getPath('userData'), primaryDisplay.bounds);
+
+    if (isSmokeTest) {
+      controlWin = createControlWindow({
+        getSavedBounds: () => settings.get().controlWindow,
+        onSaveBounds: () => {},
+        getIsQuitting: () => true,
+      });
+      ipcMain.handle('control:get-state', () => getFullControlState());
+      ipcMain.handle('updater:get-state', () => ({
+        isPackaged: app.isPackaged,
+        currentVersion: app.getVersion(),
+        status: 'idle',
+        updateInfo: null,
+        progress: null,
+        errorMessage: null,
+        lastCheckedAt: settings.get().lastCheckedAt,
+        autoCheckUpdates: Boolean(settings.get().autoCheckUpdates),
+        skippedVersion: settings.get().skippedVersion,
+        pendingInstallOnQuit: false,
+        hasBadge: false,
+      }));
+      controlWin.webContents.once('did-finish-load', () => {
+        logger.info('SMOKE_OK');
+        console.log('SMOKE_OK');
+        app.exit(0);
+      });
+      return;
+    }
+
     // Start each launch in the user's configured default behavior mode
     settings.update({ mode: settings.get().defaultMode });
 
@@ -310,9 +371,46 @@ if (!gotSingleInstanceLock) {
       broadcastControlState();
     });
 
+    ipcMain.on('control:open-project-link', (_event, kind) => {
+      openAllowlistedProjectLink(kind);
+    });
+
     ipcMain.on('control:quit', () => {
       quitApp();
     });
+
+    // --- Updater ---
+    updater = createUpdater({
+      settings,
+      onBroadcast: (updaterState) => {
+        if (controlWin && !controlWin.isDestroyed()) {
+          controlWin.webContents.send('updater:state', updaterState);
+        }
+        broadcastControlState();
+      },
+      onOpenUpdatesPage: () => {
+        openUpdatesSettingsPage();
+      },
+    });
+
+    ipcMain.handle('updater:get-state', () => updater.getState());
+    ipcMain.on('updater:check', () => updater.checkForUpdates(true));
+    ipcMain.on('updater:set-auto-check', (_event, enabled) => {
+      settings.update({ autoCheckUpdates: Boolean(enabled) });
+      updater.onAutoCheckSettingChanged(Boolean(enabled));
+      if (controlWin && !controlWin.isDestroyed()) {
+        controlWin.webContents.send('updater:state', updater.getState());
+      }
+      broadcastControlState();
+    });
+    ipcMain.on('updater:download', () => updater.downloadUpdate());
+    ipcMain.on('updater:cancel', () => updater.cancelDownload());
+    ipcMain.on('updater:skip', () => updater.skipVersion());
+    ipcMain.on('updater:later', () => updater.laterPrompt());
+    ipcMain.on('updater:install-now', () => updater.installNow());
+    ipcMain.on('updater:install-later', () => updater.installLater());
+
+    updater.start();
 
     // --- Apps & Files IPC (shared) ---
     ipcMain.handle('pet:get-start-apps', async () => {
@@ -390,6 +488,11 @@ if (!gotSingleInstanceLock) {
       getState: () => settings.get(),
       onOpenWindow: () => showAndFocusControlWindow(controlWin),
       onToggleVisible: () => applyVisibility(!settings.get().visible),
+      onCheckForUpdates: () => {
+        openUpdatesSettingsPage();
+        updater.checkForUpdates(true);
+      },
+      onViewSource: () => openAllowlistedProjectLink('source'),
       onQuit: () => quitApp(),
     });
 

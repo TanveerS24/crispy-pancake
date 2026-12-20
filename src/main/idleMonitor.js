@@ -1,10 +1,12 @@
-const { powerMonitor } = require('electron');
+const { powerMonitor, screen } = require('electron');
 
 const ESCALATION_DELAY_SEC = 20;
 
 /**
  * Monitors system idle time once per second and coordinates wake-up bark
  * escalation and wake-on-activity transitions.
+ * Combines powerMonitor idle time, idle state, and cursor movement so
+ * active work never triggers a false wake-up bark.
  */
 class IdleMonitor {
   /**
@@ -22,10 +24,14 @@ class IdleMonitor {
     this.timer = null;
     this.stage = 'active'; // 'active' | 'bark1' | 'bark2'
     this.lastIdleTime = 0;
+    this.lastCursor = null;
+    this.lastCursorMoveAt = Date.now();
   }
 
   start() {
     if (this.timer !== null) return;
+    this.lastCursor = screen.getCursorScreenPoint();
+    this.lastCursorMoveAt = Date.now();
     this.timer = setInterval(() => this.tick(), 1000);
   }
 
@@ -47,11 +53,23 @@ class IdleMonitor {
       return;
     }
 
-    const idleTime = powerMonitor.getSystemIdleTime();
-    const threshold = cfg.idleSeconds;
+    const cursor = screen.getCursorScreenPoint();
+    if (
+      this.lastCursor &&
+      (Math.abs(cursor.x - this.lastCursor.x) > 2 || Math.abs(cursor.y - this.lastCursor.y) > 2)
+    ) {
+      this.lastCursorMoveAt = Date.now();
+    }
+    this.lastCursor = cursor;
 
-    // Detect user activity (idle time dropped below threshold or reset)
-    if (idleTime < threshold || idleTime < this.lastIdleTime) {
+    const threshold = cfg.idleSeconds;
+    const idleTime = powerMonitor.getSystemIdleTime();
+    const systemIdleState = powerMonitor.getSystemIdleState(threshold);
+    const cursorIdleSec = (Date.now() - this.lastCursorMoveAt) / 1000;
+    const effectiveIdleSec = Math.min(idleTime, cursorIdleSec);
+
+    // Detect user activity (idle time dropped below threshold, cursor moved, or OS reports active)
+    if (effectiveIdleSec < threshold || idleTime < this.lastIdleTime || systemIdleState !== 'idle') {
       if (this.stage !== 'active') {
         this.stage = 'active';
         this.onWake();
@@ -62,10 +80,10 @@ class IdleMonitor {
 
     this.lastIdleTime = idleTime;
 
-    if (this.stage === 'active' && idleTime >= threshold) {
+    if (this.stage === 'active' && effectiveIdleSec >= threshold) {
       this.stage = 'bark1';
       this.onBark({ level: 1, sleepAfter: false, volume: cfg.volume });
-    } else if (this.stage === 'bark1' && idleTime >= threshold + ESCALATION_DELAY_SEC) {
+    } else if (this.stage === 'bark1' && effectiveIdleSec >= threshold + ESCALATION_DELAY_SEC) {
       this.stage = 'bark2';
       this.onBark({ level: 2, sleepAfter: true, volume: cfg.volume });
     }

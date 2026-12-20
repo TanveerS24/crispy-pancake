@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "lts/*"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Package unpacked app
+        run: npx electron-builder --win --dir --publish never
+
+      - name: Run packaged smoke test
+        shell: pwsh
+        run: |
+          $logPath = Join-Path $env:APPDATA "desktop-pet\logs\pet.log"
+          if (Test-Path $logPath) { Remove-Item $logPath -Force }
+          node -e '
+            const { spawnSync } = require("child_process");
+            const res = spawnSync("dist\\win-unpacked\\Pet.exe", [], {
+              env: { ...process.env, PET_SMOKE_TEST: "1" },
+              encoding: "utf8",
+              timeout: 30000
+            });
+            if (res.error) { console.error(res.error); process.exit(1); }
+            if (res.status !== 0) { console.error("Non-zero exit:", res.status); process.exit(res.status || 1); }
+          '
+          if (-not (Test-Path $logPath)) { throw "Missing smoke log at $logPath" }
+          $logText = Get-Content $logPath -Raw
+          if ($logText -notmatch "SMOKE_OK") { throw "SMOKE_OK not found in $logPath" }
+          Write-Output "Smoke test passed (SMOKE_OK)."
+
+      - name: Upload build output on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-failure-logs
+          path: |
+            dist/builder-debug.yml
+            dist/win-unpacked/
+          if-no-files-found: ignore

@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "lts/*"
+          cache: "npm"
+
+      - name: Verify tag matches package.json version
+        run: node scripts/check-version.js "${{ github.ref_name }}"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build and publish Windows installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --publish always -c.publish.releaseType=release
+
+      - name: Generate release notes from commits
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "${{ github.ref_name }}" --draft=false --prerelease=false --notes-from-tag
+
+  verify-release:
+    needs: build-and-release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify release assets and SHA-512
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $expectedVersion = $tag.TrimStart("v")
+
+          $releaseJson = gh release view $tag --json assets,isDraft,isPrerelease | ConvertFrom-Json
+          if ($releaseJson.isDraft -or $releaseJson.isPrerelease) {
+            throw "Release must not be draft or prerelease."
+          }
+
+          $assetNames = $releaseJson.assets | ForEach-Object { $_.name }
+          $exeAssets = @($assetNames | Where-Object { $_ -like "*.exe" })
+          $blockmapAssets = @($assetNames | Where-Object { $_ -like "*.exe.blockmap" })
+          $ymlAssets = @($assetNames | Where-Object { $_ -eq "latest.yml" })
+
+          if ($assetNames.Count -ne 3 -or $exeAssets.Count -ne 1 -or $blockmapAssets.Count -ne 1 -or $ymlAssets.Count -ne 1) {
+            throw "Expected exactly 3 assets (.exe, .blockmap, latest.yml). Found: $($assetNames -join ', ')"
+          }
+
+          New-Item -ItemType Directory -Force -Path verify-tmp | Out-Null
+          gh release download $tag -D verify-tmp -p "latest.yml" -p $exeAssets[0]
+
+          $ymlText = Get-Content verify-tmp\latest.yml -Raw
+          if ($ymlText -notmatch "(?m)^version:\s*(.+)$") { throw "Missing version in latest.yml" }
+          $ymlVersion = $Matches[1].Trim().Trim("'").Trim('"')
+          if ($ymlVersion -ne $expectedVersion) {
+            throw "latest.yml version ($ymlVersion) != tag ($expectedVersion)"
+          }
+
+          if ($ymlText -notmatch "(?m)^path:\s*(.+)$") { throw "Missing path in latest.yml" }
+          $ymlPath = $Matches[1].Trim().Trim("'").Trim('"')
+          if ($ymlPath -ne $exeAssets[0]) {
+            throw "latest.yml path ($ymlPath) != release exe ($($exeAssets[0]))"
+          }
+
+          if ($ymlText -notmatch "(?m)^sha512:\s*(.+)$") { throw "Missing sha512 in latest.yml" }
+          $ymlSha512 = $Matches[1].Trim().Trim("'").Trim('"')
+
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path "verify-tmp\$($exeAssets[0])"))
+          $sha = [System.Security.Cryptography.SHA512]::Create()
+          $actualSha512 = [Convert]::ToBase64String($sha.ComputeHash($bytes))
+
+          if ($actualSha512 -ne $ymlSha512) {
+            throw "SHA-512 mismatch! Expected $ymlSha512, got $actualSha512"
+          }
+
+          Write-Output "Verified release $tag ($ymlPath, SHA-512 match)."

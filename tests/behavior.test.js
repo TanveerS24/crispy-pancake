@@ -21,6 +21,9 @@ function testSettingsMigration() {
   assert.deepEqual(migrated.wakeUpBark, { enabled: true, idleSeconds: 10, volume: 'medium' });
   assert.equal(migrated.favorites.length, 3);
   assert.deepEqual(migrated.controlWindow, { width: 900, height: 620, x: null, y: null });
+  assert.equal(migrated.autoCheckUpdates, true);
+  assert.equal(migrated.lastCheckedAt, null);
+  assert.equal(migrated.skippedVersion, null);
 
   const fallback = migrateSettings(null, DISPLAY);
   assert.equal(fallback.version, SETTINGS_VERSION);

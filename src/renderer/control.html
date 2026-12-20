@@ -45,6 +45,7 @@
         <button class="nav-item" type="button" role="tab" aria-selected="false" data-page="settings">
           <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
           <span>Settings</span>
+          <span id="settings-badge" class="nav-badge hidden" aria-label="Update available"></span>
         </button>
       </nav>
 
@@ -241,12 +242,76 @@
             </div>
             <button id="reset-pos-btn" class="btn btn-secondary" type="button">Reset dog position</button>
           </div>
+        </div>
 
+        <div id="updates-card" class="card stack-lg">
           <div class="setting-row">
             <div>
-              <div class="setting-name">App version</div>
-              <div class="setting-desc" id="app-version-text">1.0.0</div>
+              <h2 class="section-title" style="margin-bottom: 2px;">Updates</h2>
+              <div class="setting-desc" id="update-meta-text">Current version: 1.0.0</div>
             </div>
+            <button id="check-updates-btn" class="btn btn-primary" type="button">Check for updates</button>
+          </div>
+
+          <label class="setting-row" for="auto-check-toggle">
+            <div>
+              <div class="setting-name">Automatically check for updates</div>
+              <div class="setting-desc">Check silently in the background; never downloads without asking.</div>
+            </div>
+            <span class="switch-control">
+              <input id="auto-check-toggle" type="checkbox" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+
+          <div id="update-status-text" class="update-status" aria-live="polite"></div>
+
+          <div id="update-progress-box" class="update-box hidden">
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="update-progress-bar-wrap">
+              <div id="update-progress-fill" class="progress-fill"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="update-progress-text">0%</span>
+              <button id="update-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>
+            </div>
+          </div>
+
+          <div id="update-available-box" class="update-box hidden">
+            <div class="setting-name" id="update-available-title">Update available</div>
+            <div id="update-release-notes" class="release-notes"></div>
+            <div class="update-actions">
+              <button id="update-download-btn" class="btn btn-primary" type="button">Download</button>
+              <button id="update-later-btn" class="btn btn-secondary" type="button">Later</button>
+              <button id="update-skip-btn" class="btn btn-secondary" type="button">Skip this version</button>
+            </div>
+          </div>
+
+          <div id="update-downloaded-box" class="update-box hidden">
+            <div class="setting-name">Update ready to install</div>
+            <div class="setting-desc">Restart Pet now to finish installing, or install when you next quit.</div>
+            <div class="update-actions">
+              <button id="update-install-now-btn" class="btn btn-primary" type="button">Restart and install now</button>
+              <button id="update-install-later-btn" class="btn btn-secondary" type="button">Install later</button>
+            </div>
+          </div>
+
+          <div id="update-error-actions" class="update-actions hidden">
+            <button id="update-retry-btn" class="btn btn-secondary" type="button">Retry</button>
+          </div>
+        </div>
+
+        <div class="card stack-lg">
+          <h2 class="section-title" style="margin-bottom: 0;">About</h2>
+          <div class="setting-row">
+            <div>
+              <div class="setting-name">Pet</div>
+              <div class="setting-desc">Version <span id="app-version-text">1.0.0</span></div>
+            </div>
+            <button id="view-source-btn" class="btn btn-secondary" type="button">View source on GitHub</button>
+          </div>
+          <div class="about-links">
+            <button id="view-releases-btn" class="link-btn" type="button">Release notes</button>
+            <button id="report-issue-btn" class="link-btn" type="button">Report an issue</button>
           </div>
         </div>
       </section>

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SETTINGS_VERSION = 3;
+const SETTINGS_VERSION = 4;
 const VALID_MODES = new Set(['stay', 'wander', 'follow']);
 const VALID_FACING = new Set(['left', 'right']);
 const VALID_IDLE_SECONDS = new Set([10, 20, 30, 60]);
@@ -53,6 +53,9 @@ function createDefaultSettings(displaySize = { width: 1920, height: 1080 }) {
       x: null,
       y: null,
     },
+    autoCheckUpdates: true,
+    lastCheckedAt: null,
+    skippedVersion: null,
   };
 }
 
@@ -141,6 +144,18 @@ function migrateSettings(raw, displaySize) {
       ? sanitizeFavorites(raw.favorites)
       : defaults.favorites,
     controlWindow: sanitizeControlWindow(raw.controlWindow, defaults.controlWindow),
+    autoCheckUpdates:
+      typeof raw.autoCheckUpdates === 'boolean'
+        ? raw.autoCheckUpdates
+        : defaults.autoCheckUpdates,
+    lastCheckedAt:
+      typeof raw.lastCheckedAt === 'string' && !Number.isNaN(Date.parse(raw.lastCheckedAt))
+        ? raw.lastCheckedAt
+        : null,
+    skippedVersion:
+      typeof raw.skippedVersion === 'string' && raw.skippedVersion.trim().length > 0
+        ? raw.skippedVersion.trim().slice(0, 64)
+        : null,
   };
 }
 
@@ -220,6 +235,18 @@ class SettingsStore {
         { ...this.data.controlWindow, ...partial.controlWindow },
         this.data.controlWindow
       );
+    }
+    if (typeof partial.autoCheckUpdates === 'boolean') {
+      this.data.autoCheckUpdates = partial.autoCheckUpdates;
+    }
+    if (partial.lastCheckedAt === null || typeof partial.lastCheckedAt === 'string') {
+      this.data.lastCheckedAt = partial.lastCheckedAt;
+    }
+    if (partial.skippedVersion === null || typeof partial.skippedVersion === 'string') {
+      this.data.skippedVersion =
+        typeof partial.skippedVersion === 'string' && partial.skippedVersion.trim()
+          ? partial.skippedVersion.trim().slice(0, 64)
+          : null;
     }
     this.saveImmediate(this.data);
   }
