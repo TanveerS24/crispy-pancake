@@ -1,18 +1,69 @@
 {
   "name": "desktop-pet",
-  "version": "1.0.0",
+  "version": "0.1.1",
   "description": "Windows desktop pet app with Electron",
   "main": "src/main/index.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TanveerS24/crispy-pancake.git"
+  },
+  "homepage": "https://github.com/TanveerS24/crispy-pancake#readme",
+  "bugs": {
+    "url": "https://github.com/TanveerS24/crispy-pancake/issues"
+  },
   "scripts": {
     "start": "electron .",
-    "test": "node tests/behavior.test.js"
+    "test": "node --test tests/*.test.js",
+    "check:version": "node scripts/check-version.js",
+    "dist": "electron-builder --win --publish never",
+    "dist:testfeed": "electron-builder --win -c.publish.provider=generic -c.publish.url=http://localhost:8080 --publish never",
+    "serve:testfeed": "node scripts/serve-testfeed.js"
   },
   "keywords": [
     "electron",
     "desktop-pet"
   ],
   "license": "MIT",
+  "build": {
+    "appId": "com.desktoppet.app",
+    "productName": "Pet",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/dog/tray/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "TanveerS24",
+        "repo": "crispy-pancake"
+      }
+    ]
+  },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
