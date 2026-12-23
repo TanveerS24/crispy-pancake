@@ -15,7 +15,9 @@
     "start": "electron .",
     "test": "node --test tests/*.test.js",
     "check:version": "node scripts/check-version.js",
+    "pack": "electron-builder --win --dir --publish never",
     "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always",
     "dist:testfeed": "electron-builder --win -c.publish.provider=generic -c.publish.url=http://localhost:8080 --publish never",
     "serve:testfeed": "node scripts/serve-testfeed.js"
   },
@@ -47,9 +49,12 @@
       "icon": "assets/dog/tray/icon.ico"
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": false
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pet"
     },
     "publish": [
       {
