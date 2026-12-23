@@ -60,7 +60,8 @@
       {
         "provider": "github",
         "owner": "TanveerS24",
-        "repo": "crispy-pancake"
+        "repo": "crispy-pancake",
+        "releaseType": "release"
       }
     ]
   },
